@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import { CATEGORIES, TARGET_AUDIENCES, USE_CASES, PLATFORMS } from '../lib/constants'
@@ -6,11 +6,14 @@ import StepIndicator from '../components/ui/StepIndicator'
 import ChipSelect from '../components/ui/ChipSelect'
 import FormField from '../components/ui/FormField'
 
-const STEPS = ['Basics', 'Details', 'Audience & Uses', 'Extras']
+const STEPS = ['Basics', 'Media', 'Audience & Uses', 'Extras']
+const MAX_SCREENSHOTS = 10
 
 const EMPTY = {
   productName: '', websiteUrl: '', logoUrl: '', tagline: '',
-  description: '', screenshotUrl: '', category: '',
+  description: '', category: '',
+  screenshots: [],
+  videoUrl: '',
   targetAudiences: [], useCases: [], platforms: [],
   alternatives: [{ name: '', url: '' }],
   mrr: '', arr: '', discountCode: '',
@@ -23,6 +26,10 @@ export default function SubmitToolPage() {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [uploadingScreenshot, setUploadingScreenshot] = useState(false)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
+  const screenshotInputRef = useRef()
+  const videoInputRef = useRef()
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
@@ -32,8 +39,6 @@ export default function SubmitToolPage() {
       if (!form.productName.trim()) e.productName = 'Product name is required'
       if (!form.websiteUrl.trim()) e.websiteUrl = 'Website URL is required'
       if (!form.tagline.trim()) e.tagline = 'Tagline is required'
-    }
-    if (step === 1) {
       if (!form.description.trim()) e.description = 'Description is required'
       if (!form.category) e.category = 'Please select a category'
     }
@@ -50,6 +55,47 @@ export default function SubmitToolPage() {
     const alts = [...form.alternatives]
     alts[i] = { ...alts[i], [k]: v }
     set('alternatives', alts)
+  }
+
+  async function uploadScreenshots(files) {
+    if (form.screenshots.length + files.length > MAX_SCREENSHOTS) {
+      setErrors(e => ({ ...e, screenshots: `Maximum ${MAX_SCREENSHOTS} screenshots allowed` }))
+      return
+    }
+    setUploadingScreenshot(true)
+    try {
+      const uploaded = []
+      for (const file of files) {
+        const fd = new FormData()
+        fd.append('file', file)
+        const res = await api.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+        uploaded.push(res.data.url)
+      }
+      set('screenshots', [...form.screenshots, ...uploaded])
+      setErrors(e => { const n = { ...e }; delete n.screenshots; return n })
+    } catch (err) {
+      setErrors(e => ({ ...e, screenshots: 'Upload failed. Check file size (max 5MB each).' }))
+    } finally {
+      setUploadingScreenshot(false)
+    }
+  }
+
+  async function uploadVideo(file) {
+    setUploadingVideo(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await api.post('/upload/video', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+      set('videoUrl', res.data.url)
+    } catch (err) {
+      setErrors(e => ({ ...e, videoUrl: 'Video upload failed. Max 100MB.' }))
+    } finally {
+      setUploadingVideo(false)
+    }
+  }
+
+  function removeScreenshot(idx) {
+    set('screenshots', form.screenshots.filter((_, i) => i !== idx))
   }
 
   const submit = async () => {
@@ -114,13 +160,6 @@ export default function SubmitToolPage() {
             <FormField label="Logo URL" hint="Direct link to your logo image (PNG/SVG, square preferred)">
               <input className="input" placeholder="https://yourtool.com/logo.png" value={form.logoUrl} onChange={e => set('logoUrl', e.target.value)} />
             </FormField>
-          </div>
-        )}
-
-        {/* ── Step 1: Details ── */}
-        {step === 1 && (
-          <div>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, marginBottom: 24 }}>Product Details</h2>
 
             <FormField label="Description" required error={errors.description} hint="Describe what your tool does, its key features and benefits.">
               <textarea className={`input textarea ${errors.description ? 'error' : ''}`} placeholder="Tell builders what makes your tool special..." rows={5} value={form.description} onChange={e => set('description', e.target.value)} />
@@ -132,9 +171,59 @@ export default function SubmitToolPage() {
                 {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             </FormField>
+          </div>
+        )}
 
-            <FormField label="Screenshot URL" hint="A screenshot or demo image of your product">
-              <input className="input" placeholder="https://yourtool.com/screenshot.png" value={form.screenshotUrl} onChange={e => set('screenshotUrl', e.target.value)} />
+        {/* ── Step 1: Media ── */}
+        {step === 1 && (
+          <div>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, marginBottom: 24 }}>Media</h2>
+
+            {/* Screenshots */}
+            <FormField label="Screenshots" hint={`Upload up to ${MAX_SCREENSHOTS} screenshots (PNG/JPG, max 5MB each)`} error={errors.screenshots}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                {form.screenshots.map((url, i) => (
+                  <div key={i} style={{ position: 'relative', width: 100, height: 70 }}>
+                    <img src={url} alt={`Screenshot ${i+1}`} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }} />
+                    <button type="button" onClick={() => removeScreenshot(i)}
+                      style={{ position: 'absolute', top: -6, right: -6, width: 18, height: 18, borderRadius: '50%', background: '#ef4444', color: 'white', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, lineHeight: 1 }}>
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                {form.screenshots.length < MAX_SCREENSHOTS && (
+                  <button type="button" className="btn-secondary"
+                    style={{ width: 100, height: 70, borderRadius: 6, fontSize: 12, flexDirection: 'column', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
+                    disabled={uploadingScreenshot}
+                    onClick={() => screenshotInputRef.current?.click()}>
+                    {uploadingScreenshot ? '…' : <><span style={{ fontSize: 20 }}>+</span><span>Add</span></>}
+                  </button>
+                )}
+              </div>
+              <input ref={screenshotInputRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.length) uploadScreenshots(Array.from(e.target.files)); e.target.value = '' }} />
+              <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>{form.screenshots.length}/{MAX_SCREENSHOTS} screenshots uploaded</p>
+            </FormField>
+
+            {/* Video */}
+            <FormField label="Product Video" hint="Paste a YouTube/Vimeo URL or upload a video (max 100MB)" error={errors.videoUrl}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <input className="input" placeholder="https://youtube.com/watch?v=... or https://vimeo.com/..."
+                  value={form.videoUrl} onChange={e => set('videoUrl', e.target.value)} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>or</span>
+                  <button type="button" className="btn-secondary" style={{ fontSize: 12 }}
+                    disabled={uploadingVideo}
+                    onClick={() => videoInputRef.current?.click()}>
+                    {uploadingVideo ? 'Uploading…' : 'Upload Video File'}
+                  </button>
+                  {form.videoUrl && form.videoUrl.startsWith('https://nextbigtool') && (
+                    <span style={{ fontSize: 12, color: '#22c55e' }}>✓ Uploaded</span>
+                  )}
+                </div>
+                <input ref={videoInputRef} type="file" accept="video/*" style={{ display: 'none' }}
+                  onChange={e => { if (e.target.files?.[0]) uploadVideo(e.target.files[0]); e.target.value = '' }} />
+              </div>
             </FormField>
           </div>
         )}
@@ -167,7 +256,6 @@ export default function SubmitToolPage() {
           <div>
             <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, marginBottom: 24 }}>Additional Info</h2>
 
-            {/* Alternatives */}
             <FormField label="Alternatives" hint="List competing tools with similar functionality">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {form.alternatives.map((alt, i) => (

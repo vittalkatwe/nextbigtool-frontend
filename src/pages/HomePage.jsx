@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../services/api'
 import { CATEGORIES } from '../lib/constants'
 
-function ToolCard({ tool }) {
+function ToolCard({ tool, featured = false }) {
   const catLabel = CATEGORIES.find(c => c.value === tool.category)?.label || tool.category
 
   return (
@@ -13,7 +13,12 @@ function ToolCard({ tool }) {
       rel="noopener noreferrer"
       style={{ textDecoration: 'none' }}
     >
-      <div className="card" style={{ padding: 20, height: '100%', cursor: 'pointer' }}>
+      <div className={`${featured ? 'card-glow' : 'card hover-lift'}`} style={{ padding: 20, height: '100%', cursor: 'pointer', position: 'relative' }}>
+        {featured && (
+          <div style={{ position: 'absolute', top: 12, right: 12 }}>
+            <span className="badge-featured">⚡ Featured</span>
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 12 }}>
           {tool.logoUrl ? (
             <img src={tool.logoUrl} alt={tool.productName} style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', background: 'var(--bg-elevated)', flexShrink: 0 }} />
@@ -22,8 +27,8 @@ function ToolCard({ tool }) {
               {tool.productName[0]}
             </div>
           )}
-          <div style={{ minWidth: 0 }}>
-            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', marginBottom: 2 }}>{tool.productName}</h3>
+          <div style={{ minWidth: 0, paddingRight: featured ? 70 : 0 }}>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', marginBottom: 4 }}>{tool.productName}</h3>
             <span className="badge">{catLabel}</span>
           </div>
         </div>
@@ -32,13 +37,18 @@ function ToolCard({ tool }) {
             {tool.tagline}
           </p>
         )}
-        {tool.platforms && tool.platforms.length > 0 && (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {tool.platforms.slice(0, 4).map(p => (
-              <span key={p} style={{ fontSize: 10, fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--text-muted)', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{p}</span>
-            ))}
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {tool.platforms && tool.platforms.length > 0 && (
+            <div style={{ display: 'flex', gap: 4, flex: 1, flexWrap: 'wrap' }}>
+              {tool.platforms.slice(0, 3).map(p => (
+                <span key={p} style={{ fontSize: 9, fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--text-muted)', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 5px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{p}</span>
+              ))}
+            </div>
+          )}
+          {tool.upvoteCount > 0 && (
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-display)', fontWeight: 600 }}>▲ {tool.upvoteCount}</span>
+          )}
+        </div>
       </div>
     </a>
   )
@@ -46,14 +56,15 @@ function ToolCard({ tool }) {
 
 export default function HomePage() {
   const [tools, setTools] = useState([])
+  const [featured, setFeatured] = useState([])
   const [loading, setLoading] = useState(true)
   const [activeCategory, setActiveCategory] = useState('ALL')
 
   useEffect(() => {
-    api.get('/tools')
-      .then(r => setTools(r.data.data || []))
-      .catch(() => setTools([]))
-      .finally(() => setLoading(false))
+    Promise.all([
+      api.get('/tools').then(r => setTools(r.data.data || [])).catch(() => {}),
+      api.get('/tools/featured').then(r => setFeatured(r.data.data || [])).catch(() => {}),
+    ]).finally(() => setLoading(false))
   }, [])
 
   const filtered = activeCategory === 'ALL' ? tools : tools.filter(t => t.category === activeCategory)
@@ -63,8 +74,8 @@ export default function HomePage() {
       {/* Hero */}
       <div style={{ position: 'relative', overflow: 'hidden', padding: '80px 24px 60px', textAlign: 'center' }}>
         {/* Glow blobs */}
-        <div style={{ position: 'absolute', top: -80, left: '20%', width: 400, height: 400, borderRadius: '50%', background: 'radial-gradient(circle, rgba(124,106,247,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', top: -40, right: '20%', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(249,115,22,0.08) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div className="animate-float" style={{ position: 'absolute', top: -80, left: '20%', width: 400, height: 400, borderRadius: '50%', background: 'radial-gradient(circle, rgba(124,106,247,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div className="animate-float" style={{ position: 'absolute', top: -40, right: '20%', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(249,115,22,0.08) 0%, transparent 70%)', pointerEvents: 'none', animationDelay: '1s' }} />
 
         <div style={{ position: 'relative', maxWidth: 700, margin: '0 auto' }}>
           <div className="badge accent" style={{ marginBottom: 20, fontSize: 11 }}>
@@ -79,21 +90,43 @@ export default function HomePage() {
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to="/submit">
-              <button className="btn-primary" style={{ padding: '12px 28px', fontSize: 15 }}>
+              <button className="btn-primary ripple-container" style={{ padding: '12px 28px', fontSize: 15 }}>
                 Submit Your Tool →
               </button>
             </Link>
-            <Link to="/advertise">
+            <Link to="/bip">
               <button className="btn-secondary" style={{ padding: '12px 28px', fontSize: 15 }}>
-                Advertise
+                Build in Public
               </button>
             </Link>
           </div>
         </div>
       </div>
 
+      {/* Featured Section */}
+      {featured.length > 0 && (
+        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px 48px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+            <div style={{ width: 3, height: 20, background: 'linear-gradient(180deg, var(--accent), #f97316)', borderRadius: 2 }} />
+            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16, letterSpacing: '-0.01em' }}>
+              ⚡ Featured Tools
+            </h2>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 20, padding: '2px 8px', fontFamily: 'var(--font-display)', fontWeight: 600 }}>
+              Premium picks
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+            {featured.map((tool, i) => (
+              <div key={tool.id} className="stagger-item" style={{ animationDelay: `${i * 0.06}s` }}>
+                <ToolCard tool={tool} featured />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Category filter */}
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 32px', overflowX: 'auto' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px 32px', overflowX: 'auto' }}>
         <div style={{ display: 'flex', gap: 8, paddingBottom: 4 }}>
           <button
             className={`chip ${activeCategory === 'ALL' ? 'selected' : ''}`}
@@ -110,11 +143,11 @@ export default function HomePage() {
       </div>
 
       {/* Tools grid */}
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 80px' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px 80px' }}>
         {loading ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="card" style={{ height: 140, animation: 'pulse 1.5s infinite', background: 'var(--bg-card)' }} />
+              <div key={i} className="shimmer" style={{ height: 140, borderRadius: 12 }} />
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -128,7 +161,11 @@ export default function HomePage() {
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
-            {filtered.map(tool => <ToolCard key={tool.id} tool={tool} />)}
+            {filtered.map((tool, i) => (
+              <div key={tool.id} className="stagger-item" style={{ animationDelay: `${i * 0.04}s` }}>
+                <ToolCard tool={tool} />
+              </div>
+            ))}
           </div>
         )}
       </div>
