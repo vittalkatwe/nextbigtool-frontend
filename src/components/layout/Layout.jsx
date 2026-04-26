@@ -9,6 +9,7 @@ export default function Layout() {
     { to: '/', label: 'Discover' },
     { to: '/bip', label: 'Build in Public' },
     { to: '/hall-of-fame', label: 'Hall of Fame' },
+    { to: '/blog', label: 'Blog' },
     { to: '/pricing', label: 'Pricing' },
     { to: '/submit', label: 'Submit Tool' },
   ]
@@ -99,6 +100,7 @@ export default function Layout() {
           <p>© 2025 NextBigTool · Built for indie hackers &amp; AI builders</p>
           <div style={{ display: 'flex', gap: 16 }}>
             <Link to="/bip" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Build in Public</Link>
+            <Link to="/blog" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Blog</Link>
             <Link to="/hall-of-fame" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Hall of Fame</Link>
             <Link to="/pricing" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Pricing</Link>
           </div>

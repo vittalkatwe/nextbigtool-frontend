@@ -437,3 +437,5 @@ body {
   transform: scale(0);
 }
 .ripple-container:active::after { animation: ripple 0.4s linear; }
+/* ── Rich Editor placeholder ────────────────────────────── */
+.rich-editor-area:empty:before { content: attr(data-placeholder); color: var(--text-muted); pointer-events: none; }

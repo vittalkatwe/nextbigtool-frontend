@@ -68,7 +68,7 @@ export default function SubmitToolPage() {
       for (const file of files) {
         const fd = new FormData()
         fd.append('file', file)
-        const res = await api.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+        const res = await api.post('/upload/image', fd)
         uploaded.push(res.data.url)
       }
       set('screenshots', [...form.screenshots, ...uploaded])
@@ -85,7 +85,7 @@ export default function SubmitToolPage() {
     try {
       const fd = new FormData()
       fd.append('file', file)
-      const res = await api.post('/upload/video', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+      const res = await api.post('/upload/video', fd)
       set('videoUrl', res.data.url)
     } catch (err) {
       setErrors(e => ({ ...e, videoUrl: 'Video upload failed. Max 100MB.' }))

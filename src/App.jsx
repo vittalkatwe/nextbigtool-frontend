@@ -9,13 +9,23 @@ import PricingPage from './pages/PricingPage'
 import ToolDetailPage from './pages/ToolDetailPage'
 import BuildInPublicPage from './pages/BuildInPublicPage'
 import HallOfFamePage from './pages/HallOfFamePage'
+import BlogListPage from './pages/BlogListPage'
+import BlogDetailPage from './pages/BlogDetailPage'
 import LoginPage from './pages/LoginPage'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import AuthCallbackPage from './pages/AuthCallbackPage'
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
-  if (loading) return <div className="flex items-center justify-center h-screen" style={{color:'var(--text-muted)'}}>Loading…</div>
+  const hasToken = !!localStorage.getItem('accessToken')
+  if (loading || (!user && hasToken)) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
+        <div style={{ width: 28, height: 28, border: '3px solid var(--accent)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      </div>
+    )
+  }
   if (!user) return <Navigate to="/login" replace />
   return children
 }
@@ -41,6 +51,8 @@ export default function App() {
             <Route path="pricing" element={<PricingPage />} />
             <Route path="bip" element={<BuildInPublicPage />} />
             <Route path="hall-of-fame" element={<HallOfFamePage />} />
+            <Route path="blog" element={<BlogListPage />} />
+            <Route path="blog/:id" element={<BlogDetailPage />} />
             <Route path="submit" element={
               <ProtectedRoute><SubmitToolPage /></ProtectedRoute>
             } />

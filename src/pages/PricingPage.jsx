@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom'
 import api from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 
+const PLAN_ORDER = { FREE: 0, BASIC: 1, CORE: 2 }
+
 const PLANS = [
   {
     id: 'FREE',
@@ -104,6 +106,7 @@ export default function PricingPage() {
   async function handleUpgrade(plan) {
     if (!user) { navigate('/login'); return }
     if (plan.id === 'FREE' || plan.id === currentPlan) return
+    if (currentPlan !== 'FREE' && PLAN_ORDER[plan.id] <= PLAN_ORDER[currentPlan]) return
 
     const selectedBilling = billing  // capture before any state changes
     setProcessingPlan(plan.id)
@@ -282,13 +285,20 @@ export default function PricingPage() {
               <button
                 className={`btn-${plan.highlight ? 'primary' : 'secondary'} ripple-container`}
                 style={{ width: '100%', padding: 12, fontSize: 14 }}
-                disabled={isCurrent || plan.id === 'FREE' || (loading && processingPlan === plan.id)}
+                disabled={
+                  isCurrent ||
+                  plan.id === 'FREE' ||
+                  (currentPlan !== 'FREE' && PLAN_ORDER[plan.id] <= PLAN_ORDER[currentPlan]) ||
+                  (loading && processingPlan === plan.id)
+                }
                 onClick={() => handleUpgrade(plan)}
               >
                 {isCurrent
                   ? '✓ Current Plan'
                   : plan.id === 'FREE'
                   ? 'Free forever'
+                  : currentPlan !== 'FREE' && PLAN_ORDER[plan.id] < PLAN_ORDER[currentPlan]
+                  ? 'Downgrade not allowed'
                   : loading && processingPlan === plan.id
                   ? 'Processing…'
                   : `Upgrade to ${plan.name}`}

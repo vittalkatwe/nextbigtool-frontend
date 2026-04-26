@@ -183,13 +183,202 @@ function OverviewSection({ tools, subscription, bipPosts }) {
   )
 }
 
+// ── Analytics Panel ───────────────────────────────────────────────────────────
+
+function TrendBadge({ value }) {
+  if (value === 0) return <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>— same</span>
+  const up = value > 0
+  return (
+    <span style={{ fontSize: 11, fontWeight: 700, color: up ? '#22c55e' : '#ef4444' }}>
+      {up ? '▲' : '▼'} {Math.abs(value)}%
+    </span>
+  )
+}
+
+function MiniStat({ label, value, color, sub }) {
+  return (
+    <div style={{ background: 'var(--bg-elevated)', borderRadius: 10, padding: '14px 16px', minWidth: 110, flex: '1 1 110px' }}>
+      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 22, color: color || 'var(--accent)', lineHeight: 1 }}>{value}</div>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: 4 }}>{label}</div>
+      {sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{sub}</div>}
+    </div>
+  )
+}
+
+function BarChart({ data }) {
+  if (!data?.length) return null
+  const max = Math.max(...data.map(d => d.count), 1)
+  const show = data.slice(-30)
+  return (
+    <div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-display)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+        Daily Views — Last 30 Days
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 60, padding: '0 2px' }}>
+        {show.map((d, i) => (
+          <div key={i} title={`${d.date}: ${d.count}`} style={{
+            flex: 1, minWidth: 4,
+            height: `${Math.max(2, (d.count / max) * 100)}%`,
+            background: d.count === 0 ? 'var(--border)' : 'var(--accent)',
+            borderRadius: '2px 2px 0 0',
+            opacity: 0.85,
+            transition: 'opacity 0.15s',
+            cursor: 'default',
+          }} />
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{show[0]?.date}</span>
+        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{show[show.length - 1]?.date}</span>
+      </div>
+    </div>
+  )
+}
+
+function FunnelBar({ label, value, total, color }) {
+  const pct = total > 0 ? Math.min(100, (value / total) * 100) : 0
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
+        <span style={{ fontSize: 12, fontFamily: 'var(--font-display)', fontWeight: 700, color }}>{value}</span>
+      </div>
+      <div style={{ height: 6, borderRadius: 4, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 4, transition: 'width 0.5s ease' }} />
+      </div>
+    </div>
+  )
+}
+
+function EngagementGauge({ score }) {
+  const pct = Math.min(100, score)
+  const color = pct >= 70 ? '#22c55e' : pct >= 40 ? '#f59e0b' : '#ef4444'
+  const label = pct >= 70 ? 'Excellent' : pct >= 40 ? 'Good' : 'Growing'
+  return (
+    <div style={{ background: 'var(--bg-elevated)', borderRadius: 10, padding: '14px 16px' }}>
+      <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>Engagement Score</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ position: 'relative', width: 52, height: 52, flexShrink: 0 }}>
+          <svg width="52" height="52" viewBox="0 0 52 52">
+            <circle cx="26" cy="26" r="22" fill="none" stroke="var(--border)" strokeWidth="5" />
+            <circle cx="26" cy="26" r="22" fill="none" stroke={color} strokeWidth="5"
+              strokeDasharray={`${(pct / 100) * 138.2} 138.2`}
+              strokeLinecap="round"
+              transform="rotate(-90 26 26)" />
+          </svg>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 12, color }}>
+            {Math.round(pct)}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14, color }}>{label}</div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>out of 100</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AnalyticsPanel({ a, planType, tool }) {
+  if (!a) return null
+
+  return (
+    <div style={{ paddingTop: 18, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 18 }}>
+
+      {/* Row 1: core stats */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <MiniStat label="Views" value={a.viewCount.toLocaleString()} color="var(--accent)" />
+        <MiniStat label="Upvotes" value={a.upvoteCount} color="#7c6af7" />
+        <MiniStat label="Comments" value={a.commentCount} color="#38bdf8" />
+        <MiniStat label="Engagement" value={`${a.engagementRate}%`} color="#f59e0b"
+          sub="(upvotes+comments)/views" />
+        {(planType === 'BASIC' || planType === 'CORE') && <>
+          <MiniStat label="Unique Viewers" value={a.uniqueViewers} color="#a78bfa" />
+          <MiniStat label="Conversion" value={`${a.conversionRate}%`} color="#34d399"
+            sub="upvotes/views" />
+          <MiniStat label="Category Rank" value={`#${a.categoryRank}`} color="#f97316"
+            sub="by upvotes" />
+          <MiniStat label="Views (7d)" value={a.viewsLast7d}
+            sub={<TrendBadge value={a.viewsTrend} />}
+            color="var(--accent)" />
+        </>}
+      </div>
+
+      {/* Engagement funnel */}
+      <div style={{ background: 'var(--bg-elevated)', borderRadius: 10, padding: '14px 16px' }}>
+        <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>Engagement Funnel</div>
+        <FunnelBar label="Views" value={a.viewCount} total={a.viewCount} color="var(--accent)" />
+        <FunnelBar label="Upvotes" value={a.upvoteCount} total={a.viewCount} color="#7c6af7" />
+        <FunnelBar label="Comments" value={a.commentCount} total={a.viewCount} color="#38bdf8" />
+      </div>
+
+      {/* BASIC+: bar chart */}
+      {(planType === 'BASIC' || planType === 'CORE') && a.dailyViews && (
+        <div style={{ background: 'var(--bg-elevated)', borderRadius: 10, padding: '14px 16px' }}>
+          <BarChart data={a.dailyViews} />
+        </div>
+      )}
+
+      {/* CORE: engagement score + interested users */}
+      {planType === 'CORE' && <>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ flex: '0 0 auto' }}>
+            <EngagementGauge score={a.engagementScore ?? 0} />
+          </div>
+          {a.interestedUsers?.length > 0 && (
+            <div style={{ flex: 1, minWidth: 200, background: 'var(--bg-elevated)', borderRadius: 10, padding: '14px 16px' }}>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+                Interested Users ({a.interestedUsers.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {a.interestedUsers.slice(0, 5).map((u, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ width: 26, height: 26, borderRadius: '50%', background: 'linear-gradient(135deg,var(--accent),#f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, fontSize: 10, flexShrink: 0 }}>
+                      {(u.name || u.email)[0].toUpperCase()}
+                    </div>
+                    <span style={{ fontSize: 12, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name || u.email.split('@')[0]}</span>
+                    {u.upvoted && <Chip color="#7c6af7">▲</Chip>}
+                    {u.commented && <Chip color="#38bdf8">💬</Chip>}
+                  </div>
+                ))}
+                {a.interestedUsers.length > 5 && (
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>+{a.interestedUsers.length - 5} more in Interested Users tab</div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </>}
+
+      {/* BASIC+: upvoters */}
+      {(planType === 'BASIC' || planType === 'CORE') && a.upvoters?.length > 0 && (
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-display)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+            Upvoters ({a.upvoters.length})
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {a.upvoters.slice(0, 10).map((u, i) => (
+              <span key={i} style={{ fontSize: 12, background: 'rgba(124,106,247,0.12)', border: '1px solid rgba(124,106,247,0.25)', borderRadius: 20, padding: '3px 10px', color: '#a78bfa' }}>
+                {u.name || u.email.split('@')[0]}
+              </span>
+            ))}
+            {a.upvoters.length > 10 && <span style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'center' }}>+{a.upvoters.length - 10} more</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Section: My Tools ─────────────────────────────────────────────────────────
 
 function ToolsSection({ tools, planType }) {
   const [analytics, setAnalytics] = useState({})
   const [loadingId, setLoadingId] = useState(null)
+  const [openId, setOpenId] = useState(null)
 
   async function loadAnalytics(toolId) {
+    setOpenId(prev => prev === toolId ? null : toolId)
     if (analytics[toolId]) return
     setLoadingId(toolId)
     try {
@@ -202,10 +391,18 @@ function ToolsSection({ tools, planType }) {
   function exportCSV(tool) {
     const d = analytics[tool.id]
     if (!d) return
-    const rows = [['Metric','Value'],['Views',d.viewCount],['Upvotes',d.upvoteCount],['Comments',d.commentCount]]
-    if (d.upvoters) { rows.push(['',''],['Upvoters','']); d.upvoters.forEach(u => rows.push(['', u.email])) }
+    const rows = [
+      ['Metric', 'Value'],
+      ['Views', d.viewCount],
+      ['Upvotes', d.upvoteCount],
+      ['Comments', d.commentCount],
+      ['Engagement Rate', `${d.engagementRate}%`],
+    ]
+    if (d.uniqueViewers !== undefined) rows.push(['Unique Viewers', d.uniqueViewers], ['Conversion Rate', `${d.conversionRate}%`], ['Category Rank', d.categoryRank])
+    if (d.upvoters?.length) { rows.push(['', ''], ['Upvoters', '']); d.upvoters.forEach(u => rows.push(['', u.email])) }
+    if (d.viewers?.length) { rows.push(['', ''], ['Viewers', '']); d.viewers.forEach(u => rows.push(['', u.email])) }
     const csv = rows.map(r => r.join(',')).join('\n')
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv],{type:'text/csv'})), download: `${tool.productName}-analytics.csv` })
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `${tool.productName}-analytics.csv` })
     a.click()
   }
 
@@ -227,12 +424,13 @@ function ToolsSection({ tools, planType }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {tools.map(tool => {
             const a = analytics[tool.id]
+            const isOpen = openId === tool.id
             const cat = CATEGORIES.find(c => c.value === tool.category)?.label
             return (
               <div key={tool.id} className="card" style={{ padding: '18px 20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: a ? 14 : 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                   <div style={{ width: 42, height: 42, borderRadius: 10, background: tool.logoUrl ? 'transparent' : 'linear-gradient(135deg,var(--accent),#f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
-                    {tool.logoUrl ? <img src={tool.logoUrl} style={{ width:'100%',height:'100%',objectFit:'cover' }} /> : <span style={{ color:'white',fontWeight:800,fontSize:16 }}>{tool.productName[0]}</span>}
+                    {tool.logoUrl ? <img src={tool.logoUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ color: 'white', fontWeight: 800, fontSize: 16 }}>{tool.productName[0]}</span>}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -245,12 +443,12 @@ function ToolsSection({ tools, planType }) {
                       {cat && <span style={{ marginRight: 8 }}>{cat}</span>}▲ {tool.upvoteCount} · 💬 {tool.commentCount}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn-ghost" style={{ fontSize: 12 }}
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <button className="btn-ghost" style={{ fontSize: 12, background: isOpen ? 'var(--accent-glow)' : undefined, color: isOpen ? 'var(--accent)' : undefined }}
                       onClick={() => loadAnalytics(tool.id)}>
-                      {loadingId === tool.id ? '…' : 'Analytics'}
+                      {loadingId === tool.id ? '…' : isOpen ? 'Hide ↑' : 'Analytics ↓'}
                     </button>
-                    {(planType === 'BASIC' || planType === 'CORE') && a && (
+                    {(planType === 'BASIC' || planType === 'CORE') && isOpen && a && (
                       <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => exportCSV(tool)}>CSV</button>
                     )}
                     <a href={tool.websiteUrl} target="_blank" rel="noopener noreferrer">
@@ -259,39 +457,88 @@ function ToolsSection({ tools, planType }) {
                   </div>
                 </div>
 
-                {/* Inline analytics */}
-                {a && (
-                  <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)', display: 'flex', flexWrap: 'wrap', gap: 20 }}>
-                    <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 20, color: 'var(--accent)' }}>{a.viewCount}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Views</div>
-                    </div>
-                    <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 20, color: '#7c6af7' }}>{a.upvoteCount}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Upvotes</div>
-                    </div>
-                    <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 20, color: '#38bdf8' }}>{a.commentCount}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Comments</div>
-                    </div>
-                    {(planType === 'BASIC' || planType === 'CORE') && a.upvoters?.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Upvoters</div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                          {a.upvoters.slice(0,5).map((u,i) => (
-                            <span key={i} style={{ fontSize: 11, background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 20, padding: '2px 8px', color: 'var(--text-secondary)' }}>{u.email}</span>
-                          ))}
-                          {a.upvoters.length > 5 && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>+{a.upvoters.length - 5} more</span>}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {isOpen && <AnalyticsPanel a={a} planType={planType} tool={tool} />}
               </div>
             )
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+// ── Send Message Modal ────────────────────────────────────────────────────────
+
+function SendMessageModal({ user, toolId, onClose, onSent }) {
+  const [content, setContent] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function submit(e) {
+    e.preventDefault()
+    if (!content.trim()) return
+    setSending(true)
+    setError(null)
+    try {
+      await api.post(`/messages/tool/${toolId}/user/${user.id}`, { content: content.trim() })
+      onSent(user.id)
+      onClose()
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to send message')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+      onClick={e => e.target === e.currentTarget && onClose()}>
+      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 16, padding: 28, width: '100%', maxWidth: 460 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+          <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'linear-gradient(135deg,var(--accent),#f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, flexShrink: 0 }}>
+            {(user.name || user.email)[0].toUpperCase()}
+          </div>
+          <div>
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>{user.name || user.email.split('@')[0]}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{user.email}</div>
+          </div>
+          <button className="btn-ghost" style={{ marginLeft: 'auto', fontSize: 18, lineHeight: 1, padding: '2px 8px' }} onClick={onClose}>×</button>
+        </div>
+
+        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label className="label">Message</label>
+            <textarea
+              className="input textarea"
+              rows={5}
+              maxLength={1000}
+              placeholder="Share an update, invite them to beta, or say thanks for their interest..."
+              value={content}
+              onChange={e => setContent(e.target.value)}
+              style={{ minHeight: 120 }}
+              autoFocus
+            />
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'right', marginTop: 3 }}>{content.length}/1000</div>
+          </div>
+
+          {error && (
+            <div style={{ padding: '10px 14px', borderRadius: 8, fontSize: 13, background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' }}>
+              {error}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button type="button" className="btn-ghost" style={{ fontSize: 13 }} onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn-primary" style={{ fontSize: 13 }} disabled={sending || !content.trim()}>
+              {sending ? 'Sending…' : 'Send Message'}
+            </button>
+          </div>
+        </form>
+
+        <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 12, textAlign: 'center' }}>
+          You can only send 1 message per user per tool.
+        </p>
+      </div>
     </div>
   )
 }
@@ -302,6 +549,8 @@ function InterestedSection({ tools, planType }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [selectedTool, setSelectedTool] = useState(null)
+  const [compose, setCompose] = useState(null)
+  const [sentTo, setSentTo] = useState({})
 
   const approved = tools.filter(t => t.status === 'APPROVED')
 
@@ -312,6 +561,7 @@ function InterestedSection({ tools, planType }) {
   useEffect(() => {
     if (!selectedTool || planType !== 'CORE') return
     setLoading(true)
+    setSentTo({})
     api.get(`/tools/${selectedTool.id}/analytics`)
       .then(r => setData(r.data.data))
       .catch(() => setData(null))
@@ -322,7 +572,10 @@ function InterestedSection({ tools, planType }) {
 
   return (
     <div>
-      <SectionHeader title="Interested Users" sub="People who upvoted or commented on your tools — your most engaged audience" />
+      <SectionHeader
+        title="Interested Users"
+        sub="People who upvoted or commented on your tools — send them a follow-up (1 per user per tool)"
+      />
 
       {approved.length === 0 ? (
         <div style={{ textAlign: 'center', padding: 48, color: 'var(--text-muted)' }}>
@@ -333,29 +586,46 @@ function InterestedSection({ tools, planType }) {
           <div style={{ marginBottom: 20 }}>
             <label className="label">Select Tool</label>
             <select className="input" style={{ maxWidth: 340 }} value={selectedTool?.id || ''}
-              onChange={e => setSelectedTool(approved.find(t => t.id === parseInt(e.target.value)))}>
+              onChange={e => { setSelectedTool(approved.find(t => t.id === parseInt(e.target.value))); setData(null) }}>
               {approved.map(t => <option key={t.id} value={t.id}>{t.productName}</option>)}
             </select>
           </div>
 
           {loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {[...Array(4)].map((_,i) => <div key={i} className="shimmer" style={{ height: 56, borderRadius: 10 }} />)}
+              {[...Array(4)].map((_, i) => <div key={i} className="shimmer" style={{ height: 64, borderRadius: 10 }} />)}
             </div>
           ) : data?.interestedUsers?.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {data.interestedUsers.map((u, i) => (
-                <div key={i} className="card stagger-item" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg,var(--accent),#f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, flexShrink: 0 }}>
-                    {(u.name || u.email)[0].toUpperCase()}
+              {data.interestedUsers.map((u, i) => {
+                const sent = !!sentTo[u.id]
+                return (
+                  <div key={i} className="card stagger-item" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg,var(--accent),#f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 800, flexShrink: 0 }}>
+                      {(u.name || u.email)[0].toUpperCase()}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14 }}>{u.name || u.email.split('@')[0]}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
+                      {u.upvoted && <Chip color="#7c6af7">▲ Upvoted</Chip>}
+                      {u.commented && <Chip color="#38bdf8">💬 Commented</Chip>}
+                      {sent ? (
+                        <span style={{ fontSize: 12, color: '#22c55e', fontWeight: 700 }}>✓ Sent</span>
+                      ) : (
+                        <button
+                          className="btn-primary"
+                          style={{ fontSize: 12, padding: '6px 12px' }}
+                          onClick={() => setCompose({ id: u.id, name: u.name, email: u.email })}
+                        >
+                          Send Message
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 14 }}>{u.name || u.email.split('@')[0]}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
-                  </div>
-                  <Chip color="#f97316">Interested</Chip>
-                </div>
-              ))}
+                )
+              })}
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
@@ -363,6 +633,15 @@ function InterestedSection({ tools, planType }) {
             </div>
           )}
         </>
+      )}
+
+      {compose && selectedTool && (
+        <SendMessageModal
+          user={compose}
+          toolId={selectedTool.id}
+          onClose={() => setCompose(null)}
+          onSent={userId => setSentTo(prev => ({ ...prev, [userId]: true }))}
+        />
       )}
     </div>
   )
