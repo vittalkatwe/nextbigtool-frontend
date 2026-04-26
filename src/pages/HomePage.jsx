@@ -1,0 +1,137 @@
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import api from '../services/api'
+import { CATEGORIES } from '../lib/constants'
+
+function ToolCard({ tool }) {
+  const catLabel = CATEGORIES.find(c => c.value === tool.category)?.label || tool.category
+
+  return (
+    <a
+      href={tool.websiteUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ textDecoration: 'none' }}
+    >
+      <div className="card" style={{ padding: 20, height: '100%', cursor: 'pointer' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 12 }}>
+          {tool.logoUrl ? (
+            <img src={tool.logoUrl} alt={tool.productName} style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', background: 'var(--bg-elevated)', flexShrink: 0 }} />
+          ) : (
+            <div style={{ width: 44, height: 44, borderRadius: 10, background: 'linear-gradient(135deg, var(--accent), #f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 18, flexShrink: 0 }}>
+              {tool.productName[0]}
+            </div>
+          )}
+          <div style={{ minWidth: 0 }}>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', marginBottom: 2 }}>{tool.productName}</h3>
+            <span className="badge">{catLabel}</span>
+          </div>
+        </div>
+        {tool.tagline && (
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 12, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {tool.tagline}
+          </p>
+        )}
+        {tool.platforms && tool.platforms.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {tool.platforms.slice(0, 4).map(p => (
+              <span key={p} style={{ fontSize: 10, fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--text-muted)', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{p}</span>
+            ))}
+          </div>
+        )}
+      </div>
+    </a>
+  )
+}
+
+export default function HomePage() {
+  const [tools, setTools] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [activeCategory, setActiveCategory] = useState('ALL')
+
+  useEffect(() => {
+    api.get('/tools')
+      .then(r => setTools(r.data.data || []))
+      .catch(() => setTools([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const filtered = activeCategory === 'ALL' ? tools : tools.filter(t => t.category === activeCategory)
+
+  return (
+    <div className="page-enter">
+      {/* Hero */}
+      <div style={{ position: 'relative', overflow: 'hidden', padding: '80px 24px 60px', textAlign: 'center' }}>
+        {/* Glow blobs */}
+        <div style={{ position: 'absolute', top: -80, left: '20%', width: 400, height: 400, borderRadius: '50%', background: 'radial-gradient(circle, rgba(124,106,247,0.12) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: -40, right: '20%', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(249,115,22,0.08) 0%, transparent 70%)', pointerEvents: 'none' }} />
+
+        <div style={{ position: 'relative', maxWidth: 700, margin: '0 auto' }}>
+          <div className="badge accent" style={{ marginBottom: 20, fontSize: 11 }}>
+            🔥 The AI tools directory for builders
+          </div>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(36px, 6vw, 64px)', lineHeight: 1.1, marginBottom: 20, letterSpacing: '-0.03em' }}>
+            Discover the next{' '}
+            <span className="text-gradient">big AI tool</span>
+          </h1>
+          <p style={{ fontSize: 17, color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: 36, maxWidth: 480, margin: '0 auto 36px' }}>
+            Curated directory of the best AI tools. Built by founders, for founders.
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link to="/submit">
+              <button className="btn-primary" style={{ padding: '12px 28px', fontSize: 15 }}>
+                Submit Your Tool →
+              </button>
+            </Link>
+            <Link to="/advertise">
+              <button className="btn-secondary" style={{ padding: '12px 28px', fontSize: 15 }}>
+                Advertise
+              </button>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Category filter */}
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 32px', overflowX: 'auto' }}>
+        <div style={{ display: 'flex', gap: 8, paddingBottom: 4 }}>
+          <button
+            className={`chip ${activeCategory === 'ALL' ? 'selected' : ''}`}
+            onClick={() => setActiveCategory('ALL')}
+          >All</button>
+          {CATEGORIES.map(c => (
+            <button
+              key={c.value}
+              className={`chip ${activeCategory === c.value ? 'selected' : ''}`}
+              onClick={() => setActiveCategory(c.value)}
+            >{c.label}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Tools grid */}
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px 80px' }}>
+        {loading ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="card" style={{ height: 140, animation: 'pulse 1.5s infinite', background: 'var(--bg-card)' }} />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '80px 0', color: 'var(--text-muted)' }}>
+            <p style={{ fontSize: 40, marginBottom: 16 }}>🔭</p>
+            <p style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: 18, color: 'var(--text-secondary)', marginBottom: 8 }}>No tools yet</p>
+            <p style={{ fontSize: 14 }}>Be the first to submit a tool in this category.</p>
+            <Link to="/submit" style={{ display: 'inline-block', marginTop: 20 }}>
+              <button className="btn-primary">Submit a Tool</button>
+            </Link>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+            {filtered.map(tool => <ToolCard key={tool.id} tool={tool} />)}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
